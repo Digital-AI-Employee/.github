@@ -1,0 +1,38 @@
+# Repository registry for the Digital-AI-Employee organisation.
+#
+# GitHub remains the authority for the existence of a repository; this registry
+# is the authority for its classification. The record shape, the vocabularies
+# and the maintenance contract are specified in taxonomy.md.
+
+schema_version: 1
+
+repositories:
+  - name: digital-employee
+    family: foundation
+    status: active
+    role: Canonical concept repository: specification, model, role-category catalog, research programme, templates and decision records
+    canonical: canonical
+    visibility: public
+    description: The Digital Employee: authoritative definition, specification, model, catalog and templates for AI agents as demotic extensions of the classic human employee. Aligned with OpenDEA.
+    documentation: https://github.com/Digital-AI-Employee/digital-employee#readme
+    depends_on:
+      - technehub-labs/dea-metamodel
+      - technehub-labs/dea-architecture-framework
+    related:
+      - technehub-labs/dea-catalog-roles
+      - technehub-labs/dea-catalog-skills
+      - technehub-labs/dea-catalog-actors
+      - technehub-labs/dea-catalog-business-capabilities
+      - technehub-labs/dea-catalog-business-processes
+      - technehub-labs/dea-catalog-metrics
+      - technehub-labs/dea-catalog-digital-identities
+      - technehub-labs/dea-catalog-organizational-units
+      - technehub-labs/dea-catalog-stakeholders
+
+  - name: .github
+    family: governance
+    status: active
+    role: Organisation profile, default community health files, classification registry, label scheme and reusable workflows
+    canonical: supporting
+    visibility: public
+    description: Organisation-level governance assets for Digital-AI-Employee.
