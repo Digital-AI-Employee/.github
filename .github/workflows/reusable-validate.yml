@@ -1,0 +1,38 @@
+name: reusable-validate
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: Python version used to run the validators
+        required: false
+        default: '3.12'
+        type: string
+      validator-script:
+        description: Path to the validator entry point, relative to the repository root
+        required: false
+        default: scripts/validate.py
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Install dependencies
+        run: pip install pyyaml jsonschema
+      - name: Run repository validators
+        run: |
+          set -euo pipefail
+          SCRIPT="${{ inputs.validator-script }}"
+          if [ ! -f "$SCRIPT" ]; then
+            echo "::error::validator script $SCRIPT not found"
+            exit 1
+          fi
+          python3 "$SCRIPT"
