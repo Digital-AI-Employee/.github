@@ -1,0 +1,94 @@
+# Organisation release plan and completeness gate state.
+#
+# This file is the authority for WHICH repositories constitute the organisation
+# and what state each is in. It is deliberately separate from
+# registry/repositories.yaml, which is the authority for how a repository is
+# CLASSIFIED (family, lifecycle, role). Two files, two questions:
+#
+#   repositories.yaml  ->  what IS this repository?
+#   releases.yaml      ->  what IS the organisation made of, and is it done?
+#
+# The completeness gate in scripts/check_org_completeness.py reads both.
+#
+# Version scheme (see the canonical repository's docs/release-policy.md):
+#   0.x.y-alpha.N  pre-release milestone, no tag, no compatibility claim
+#   0.x.y-beta.N   release candidate, no tag, conformance asserted
+#   1.0.0          first organisation-wide release, cut only when the gate passes
+#
+# No tag has ever been cut on any repository in this organisation.
+
+baseline:
+  organisation: Digital-AI-Employee
+  organisation_version: 0.1.0-alpha.0
+  first_release: 1.0.0
+  gate: scripts/check_org_completeness.py
+  gate_criteria:
+  - registry record present
+  - README states scope and inbound/outbound references
+  - CI calls the organisation's shared reusable validation workflow
+  - content governed by a change request, and the CR is closed
+  - conformance position declared against the canonical repository
+  - records validate against the upstream entity schema and carry EGV-013 catalog_ref blocks
+  - cross-references resolve against pinned upstream revisions
+
+repositories:
+- name: digital-employee
+  repository: Digital-AI-Employee/digital-employee
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-reference-architecture
+  repository: Digital-AI-Employee/digital-employee-reference-architecture
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-organisational-model
+  repository: Digital-AI-Employee/digital-employee-organisational-model
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-workforce-model
+  repository: Digital-AI-Employee/digital-employee-workforce-model
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-research
+  repository: Digital-AI-Employee/digital-employee-research
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-role-catalog
+  repository: Digital-AI-Employee/digital-employee-role-catalog
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-skill-catalog
+  repository: Digital-AI-Employee/digital-employee-skill-catalog
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-pattern-catalog
+  repository: Digital-AI-Employee/digital-employee-pattern-catalog
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-conformance
+  repository: Digital-AI-Employee/digital-employee-conformance
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-maturity
+  repository: Digital-AI-Employee/digital-employee-maturity
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-toolkit
+  repository: Digital-AI-Employee/digital-employee-toolkit
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-reference-implementation
+  repository: Digital-AI-Employee/digital-employee-reference-implementation
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-demonstrators
+  repository: Digital-AI-Employee/digital-employee-demonstrators
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-governance
+  repository: Digital-AI-Employee/digital-employee-governance
+  version: 0.1.0-alpha.0
+  state: planned
+- name: digital-employee-standards
+  repository: Digital-AI-Employee/digital-employee-standards
+  version: 0.1.0-alpha.0
+  state: planned

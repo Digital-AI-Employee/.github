@@ -3,17 +3,30 @@
 # GitHub remains the authority for the existence of a repository; this registry
 # is the authority for its classification. The record shape, the vocabularies
 # and the maintenance contract are specified in taxonomy.md.
+#
+# The `conformance_position` field is an extension to the taxonomy's minimum
+# record, added by CR-DE-003 to make the organisation-wide completeness gate
+# checkable. It states a repository's standing relative to the canonical
+# repository:
+#
+#   reference        cites the concept; adds no new normative content
+#   specialisation   extends the concept with content specific to its surface
+#   implementation   realises the concept as working software or configuration
+#
+# This registry answers "what IS this repository?". The organisation's release
+# state and completeness are in releases.yaml. Two files, two questions.
 
-schema_version: 1
+schema_version: 2
 
 repositories:
   - name: digital-employee
     family: foundation
     status: active
-    role: "Canonical concept repository: specification, model, role-category catalog, research programme, templates and decision records"
+    role: "Canonical concept repository: specification, model, role-category catalog, conformance harness and decision records"
     canonical: canonical
     visibility: public
-    description: "The Digital Employee: authoritative definition, specification, model, catalog and templates for AI agents as demotic extensions of the classic human employee. Aligned with OpenDEA."
+    conformance_position: reference
+    description: "The Digital Employee: authoritative definition, specification, model, catalog, forms and conformance harness for AI agents as demotic extensions of the classic human employee. Aligned with OpenDEA."
     documentation: https://github.com/Digital-AI-Employee/digital-employee#readme
     depends_on:
       - technehub-labs/dea-metamodel
@@ -29,10 +42,186 @@ repositories:
       - technehub-labs/dea-catalog-organizational-units
       - technehub-labs/dea-catalog-stakeholders
 
+  - name: digital-employee-reference-architecture
+    family: foundation
+    status: proposed
+    role: "Reference architecture decomposing the Digital Employee concept into its surfaces and their boundaries"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Reference architecture for Digital Employee identity, roles, capabilities, authority, integration and lifecycle. States the specialisation chain from the upstream ai-agent actor type and the deontic dimension of employment that distinguishes an employee from an agent."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+    related:
+      - Digital-AI-Employee/digital-employee-governance
+      - Digital-AI-Employee/digital-employee-organisational-model
+
+  - name: digital-employee-organisational-model
+    family: foundation
+    status: proposed
+    role: "Organisational concepts and models for integrating Digital Employees into enterprise structures"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Organisational concepts and models for integrating Digital Employees into enterprise structures: unit placement, reporting line, and the relationship between a Digital Employee role and its employing structure."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-reference-architecture
+    related:
+      - technehub-labs/dea-catalog-organizational-units
+
+  - name: digital-employee-workforce-model
+    family: concepts
+    status: proposed
+    role: "Workforce composition, human and Digital Employee collaboration, workforce planning and operating models"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Workforce composition, human and Digital Employee collaboration, workforce planning and operating models. Covers the composition of human and Digital Employee workforces and the accountable-human requirement."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-organisational-model
+
+  - name: digital-employee-research
+    family: concepts
+    status: proposed
+    role: "Research programme, questions, hypotheses, methods, experiments and evidence concerning the Digital Employee discipline"
+    canonical: canonical
+    visibility: public
+    conformance_position: reference
+    description: "Research programme, questions, hypotheses, methods, experiments and evidence concerning the Digital Employee discipline. Non-normative: a finding here never changes the specification directly, and a normative change requires a change request."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+
+  - name: digital-employee-role-catalog
+    family: catalogs
+    status: proposed
+    role: "Governed catalogue of Digital Employee roles, responsibilities, authority boundaries and organisational relationships"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Governed catalogue of Digital Employee roles, responsibilities, authority boundaries and organisational relationships. Two tiers: common Digital Employee role classes and specific Digital Employee roles. Specialises the upstream role concept for employees; does not duplicate upstream enterprise role records."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+    related:
+      - technehub-labs/dea-catalog-roles
+      - Digital-AI-Employee/digital-employee-skill-catalog
+
+  - name: digital-employee-skill-catalog
+    family: catalogs
+    status: proposed
+    role: "Structured catalogue of Digital Employee skills, competencies, proficiency and qualification requirements"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Structured catalogue of Digital Employee skills, competencies, proficiency and qualification requirements. Specialises the upstream skill concept for employees; references upstream skills rather than duplicating them."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+    related:
+      - technehub-labs/dea-catalog-skills
+      - Digital-AI-Employee/digital-employee-role-catalog
+
+  - name: digital-employee-pattern-catalog
+    family: catalogs
+    status: proposed
+    role: "Reusable patterns for Digital Employee design, deployment, interaction, governance and evolution"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Reusable patterns for Digital Employee design, deployment, interaction, governance and evolution. References upstream agent patterns where the pattern is not Digital Employee specific."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+    related:
+      - technehub-labs/dea-catalog-agent-foundry
+      - Digital-AI-Employee/digital-employee-reference-architecture
+
+  - name: digital-employee-conformance
+    family: assessment
+    status: proposed
+    role: "Conformance requirements, test specifications, assessment procedures and qualification evidence"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Conformance requirements, test specifications, assessment procedures and qualification evidence. Derives the qualification procedure from the six hallmarks of the Digital Employee definition."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+
+  - name: digital-employee-maturity
+    family: assessment
+    status: proposed
+    role: "Maturity models and assessment instruments for organisational Digital Employee adoption and capability"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Maturity models and assessment instruments for organisational Digital Employee adoption and capability."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-conformance
+
+  - name: digital-employee-toolkit
+    family: tooling
+    status: proposed
+    role: "Practical tools, templates, methods and utilities supporting Digital Employee architecture and adoption"
+    canonical: supporting
+    visibility: public
+    conformance_position: implementation
+    description: "Practical tools, templates, methods and utilities supporting Digital Employee architecture and adoption."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+
+  - name: digital-employee-reference-implementation
+    family: applications
+    status: proposed
+    role: "Reference implementation demonstrating Digital Employee architectural and specification principles"
+    canonical: supporting
+    visibility: public
+    conformance_position: implementation
+    description: "Reference implementation demonstrating Digital Employee architectural and specification principles. A complete worked instance rather than a fragment."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-toolkit
+
+  - name: digital-employee-demonstrators
+    family: applications
+    status: proposed
+    role: "Demonstrators and experimental implementations exploring Digital Employee use cases and capabilities"
+    canonical: reference
+    visibility: public
+    conformance_position: implementation
+    description: "Demonstrators and experimental implementations exploring Digital Employee use cases and capabilities. Exploratory by designation: a demonstrator is evidence, never normative."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-reference-implementation
+
+  - name: digital-employee-governance
+    family: governance
+    status: proposed
+    role: "Institutional governance frameworks, policies, accountability and oversight mechanisms for the discipline"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Institutional governance frameworks, policies, accountability and oversight mechanisms for the discipline. Holds the organisation's change-request and decision-record process."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-reference-architecture
+
+  - name: digital-employee-standards
+    family: governance
+    status: proposed
+    role: "Standards development, publication lifecycle, normative artefacts and standards coordination"
+    canonical: canonical
+    visibility: public
+    conformance_position: specialisation
+    description: "Standards development, publication lifecycle, normative artefacts and standards coordination. The surface on which the organisation's normative content is published."
+    depends_on:
+      - Digital-AI-Employee/digital-employee
+      - Digital-AI-Employee/digital-employee-governance
+
   - name: .github
     family: governance
     status: active
-    role: "Organisation profile, default community health files, classification registry, label scheme and reusable workflows"
+    role: "Organisation profile, default community health files, classification registry, release state, label scheme and reusable workflows"
     canonical: supporting
     visibility: public
+    conformance_position: reference
     description: "Organisation-level governance assets for Digital-AI-Employee."

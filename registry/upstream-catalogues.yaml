@@ -1,0 +1,47 @@
+# Upstream catalogue identity snapshot.
+#
+# Source: technehub-labs/dea-governance, registers/catalog-portfolio.yaml,
+# register_version 15, snapshot_date 2026-12-29, ratified_by CR-027.
+#
+# Fetched for this file:
+#   gh api repos/technehub-labs/dea-governance/contents/registers/catalog-portfolio.yaml --jq .content | base64 -d
+#
+# This is a PINNED SNAPSHOT, not a live read. The organisation-wide completeness
+# gate must be reproducible: a gate whose verdict depends on an upstream file
+# that changes without notice is not a gate. Re-fetch and update this file when
+# the upstream register advances, and note the new register_version here.
+#
+# The identity is the urn:opendea:catalog:* form required by EGV-013. A GitHub
+# repository slug is NOT a catalogue identity and must not be used as one.
+upstream_catalogue_register:
+  repository: technehub-labs/dea-governance
+  path: registers/catalog-portfolio.yaml
+  register_version: 15
+  snapshot_date: '2026-12-29'
+  ratified_by: CR-027
+
+catalogues:
+- urn: 'urn:opendea:catalog:actors'
+  repository: technehub-labs/dea-catalog-actors
+- urn: 'urn:opendea:catalog:agent-foundry'
+  repository: technehub-labs/dea-catalog-agent-foundry
+- urn: 'urn:opendea:catalog:business-capabilities'
+  repository: technehub-labs/dea-catalog-business-capabilities
+- urn: 'urn:opendea:catalog:business-processes'
+  repository: technehub-labs/dea-catalog-business-processes
+- urn: 'urn:opendea:catalog:concepts'
+  repository: technehub-labs/dea-catalog-concepts
+- urn: 'urn:opendea:catalog:digital-identities'
+  repository: technehub-labs/dea-catalog-digital-identities
+- urn: 'urn:opendea:catalog:guardrails'
+  repository: technehub-labs/dea-catalog-guardrails
+- urn: 'urn:opendea:catalog:metrics'
+  repository: technehub-labs/dea-catalog-metrics
+- urn: 'urn:opendea:catalog:organizational-units'
+  repository: technehub-labs/dea-catalog-organizational-units
+- urn: 'urn:opendea:catalog:roles'
+  repository: technehub-labs/dea-catalog-roles
+- urn: 'urn:opendea:catalog:skills'
+  repository: technehub-labs/dea-catalog-skills
+- urn: 'urn:opendea:catalog:stakeholders'
+  repository: technehub-labs/dea-catalog-stakeholders
