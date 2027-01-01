@@ -92,3 +92,7 @@ repositories:
   repository: Digital-AI-Employee/digital-employee-standards
   version: 0.1.0-alpha.0
   state: planned
+- name: .github
+  repository: Digital-AI-Employee/.github
+  version: 0.1.0-alpha.0
+  state: planned

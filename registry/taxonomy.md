@@ -66,7 +66,9 @@ A new repository is created only when an asset needs an independent release cade
 ## 7. Defaults for new repositories
 
 - Public visibility.
-- CC BY 4.0 for content; code carries an explicit licence in its own repository.
+- Apache-2.0 for content, with a NOTICE file in the organisation's house form.
+- MIT for software: a subtree that carries source code carries its own
+  licence in that subtree.
 - Validation CI from the first commit.
 - A registry record added in the same change that creates the repository.
 

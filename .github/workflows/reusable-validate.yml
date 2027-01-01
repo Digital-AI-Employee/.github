@@ -1,5 +1,24 @@
 name: reusable-validate
 
+# The organisation's shared reusable validation workflow.
+#
+# Every repository in the organisation calls this workflow rather than
+# shipping its own copy of the validation logic. A repository that ships a
+# private copy is not conformant: the organisation's gate would then be
+# checking one implementation while the repositories' CI runs another.
+#
+# The workflow does three things, in this order:
+#
+#   1. it checks the calling repository against the organisation's
+#      conformance rules, using the organisation's own copy of the checker;
+#   2. it runs the organisation's negative tests, so that the rules are
+#      known to be able to fail;
+#   3. it runs the calling repository's own validators, if it has any.
+#
+# The organisation checkout is removed before the repository's own
+# validators run, so that a repository's validators see the repository and
+# nothing else.
+
 on:
   workflow_call:
     inputs:
@@ -9,9 +28,30 @@ on:
         default: '3.12'
         type: string
       validator-script:
-        description: Path to the validator entry point, relative to the repository root
+        description: >-
+          Path to the calling repository's own validator entry point,
+          relative to the repository root. Leave empty for a repository that
+          holds no validator of its own; the organisation conformance check
+          still runs.
         required: false
-        default: scripts/validate.py
+        default: ''
+        type: string
+      organisation-ref:
+        description: >-
+          The revision of the organisation repository from which the
+          conformance rules and the registry are read. The organisation's own
+          repository passes the commit it is testing, so that a change to
+          the rules is tested against itself.
+        required: false
+        default: 'main'
+        type: string
+      organisation-rules-test:
+        description: >-
+          Whether to run the organisation's negative tests, which prove that
+          the conformance rules can fail. The organisation's own repository
+          sets this; a content repository does not need to.
+        required: false
+        default: 'false'
         type: string
 
 permissions:
@@ -27,7 +67,27 @@ jobs:
           python-version: ${{ inputs.python-version }}
       - name: Install dependencies
         run: pip install pyyaml jsonschema
-      - name: Run repository validators
+      - name: Read the organisation's conformance rules
+        uses: actions/checkout@v4
+        with:
+          repository: Digital-AI-Employee/.github
+          ref: ${{ inputs.organisation-ref }}
+          path: .organisation
+      - name: Check this repository against the organisation's conformance rules
+        run: |
+          set -euo pipefail
+          NAME="${GITHUB_REPOSITORY##*/}"
+          python3 .organisation/scripts/check_org_conformance.py \
+            --repository "$NAME" \
+            --repo-root . \
+            --registry-root .organisation/registry
+      - name: Test the organisation's conformance rules
+        if: ${{ inputs.organisation-rules-test == 'true' }}
+        run: python3 .organisation/scripts/test_org_conformance.py
+      - name: Remove the organisation checkout
+        run: rm -rf .organisation
+      - name: Run the repository's own validators
+        if: ${{ inputs.validator-script != '' }}
         run: |
           set -euo pipefail
           SCRIPT="${{ inputs.validator-script }}"

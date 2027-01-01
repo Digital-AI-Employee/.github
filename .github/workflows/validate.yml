@@ -1,0 +1,20 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    # The organisation's own shared reusable validation workflow. It reads
+    # the conformance rules from this repository at the commit under test, so
+    # that a change to the rules is checked against itself.
+    uses: ./.github/workflows/reusable-validate.yml
+    with:
+      python-version: '3.12'
+      organisation-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      organisation-rules-test: 'true'

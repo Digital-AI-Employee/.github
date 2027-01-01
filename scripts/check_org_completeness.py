@@ -2,25 +2,44 @@
 """Organisation-wide completeness gate for the Digital-AI-Employee organisation.
 
 This is the enforcement arm of the organisation's release policy. It evaluates
-every repository in the organisation against the seven completeness criteria
-and exits non-zero if any repository fails any criterion.
+every repository the organisation actually holds against the seven
+completeness criteria and exits non-zero if any repository fails any
+criterion, if the organisation's licence posture is not met, or if the
+registry has drifted from the live organisation.
 
-The gate is deliberately written to FAIL against the organisation's real
-current state. A gate that passes on the day it is written is not a gate.
+The population is the LIVE organisation, read through the GitHub API, not a
+declared list. A repository that exists but is undeclared is a finding; a
+repository that is declared but has been deleted is a finding. The registry
+and the release plan are cross-checked against the live organisation in both
+directions, so the two files cannot drift from reality unnoticed.
+
+The rules themselves live in `org_conformance.py`, which is the same module
+every repository's CI runs through the shared reusable validation workflow.
+There is one implementation of the rules, so a repository cannot pass its own
+CI while failing this gate, or the reverse.
+
+The gate reports three things, kept apart on purpose:
+  * the seven completeness criteria, which are the release gate;
+  * the organisation's licence posture, which is a compliance requirement
+    and not an eighth completeness criterion;
+  * a content census, so that a green verdict cannot be read as "the
+    organisation holds published content in every repository".
 
 Usage:
     python3 scripts/check_org_completeness.py
     python3 scripts/check_org_completeness.py --json
-    python3 scripts/check_org_completeness.py --repos-root ../repos
+    python3 scripts/check_org_completeness.py --repos-root ../    # content from clones
+    python3 scripts/check_org_completeness.py --offline           # no API calls
 
 Inputs (relative to this repository's root):
-    registry/releases.yaml             the organisation's repository list and state
+    registry/releases.yaml             the organisation's release plan
     registry/repositories.yaml          the classification registry
     registry/upstream-catalogues.yaml   pinned upstream catalogue identities
 
 Exit codes:
-    0   every repository satisfies every criterion: the gate is MET
-    1   at least one criterion fails: the gate is NOT MET
+    0   every repository satisfies every criterion, the licence posture holds,
+        and the registry is in sync with the live organisation
+    1   at least one criterion, the licence posture, or the registry drift fails
     2   the gate could not be evaluated (missing or malformed input)
 """
 
@@ -29,8 +48,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 try:
@@ -40,32 +61,20 @@ except ImportError:  # pragma: no cover
     raise SystemExit(2)
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-CRITERIA = (
-    "registry record",
-    "scope stated",
-    "shared CI",
-    "CR governed",
-    "conformance position",
-    "valid records",
-    "resolving references",
+from org_conformance import (  # noqa: E402
+    ApiView,
+    CRITERIA,
+    LocalRepoView,
+    census,
+    check_licence_posture,
+    content_files,
+    evaluate_repository,
 )
 
-CONFORMANCE_POSITIONS = {"reference", "specialisation", "implementation"}
-
-# The organisation's shared reusable validation workflow. A repository that
-# ships its own copy of this logic is not conformant: the gate would then be
-# checking one implementation while CI runs another.
-REUSABLE_WORKFLOW = "Digital-AI-Employee/.github/.github/workflows/reusable-validate.yml"
-
-# EGV-013 sec 2.1 controlled reference-role vocabulary. A repository may not
-# invent a local competing vocabulary.
-EGV013_ROLES = {
-    "skill", "capability", "process", "data", "information",
-    "interface", "component", "guardrail", "model", "assessment",
-}
-
-CATALOG_REF_KEYS = {"catalog", "pinned_version", "entity_id", "lifecycle_status", "role"}
+ORG = os.environ.get("ORG", "Digital-AI-Employee")
+API = "https://api.github.com"
 
 
 def load_yaml(path: Path):
@@ -79,147 +88,96 @@ def load_yaml(path: Path):
         raise SystemExit(2)
 
 
-def iter_yaml_files(root: Path):
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [
-            d for d in dirnames
-            if d not in {".git", ".github", "__pycache__", "site", "build", "dist"}
-        ]
-        for name in filenames:
-            if name.endswith((".yaml", ".yml")):
-                yield Path(dirpath) / name
+def gh(method: str, path: str, token: str | None = None, body=None):
+    url = path if path.startswith("http") else f"{API}{path}"
+    req = urllib.request.Request(url, method=method)
+    req.add_header("Accept", "application/vnd.github+json")
+    req.add_header("X-GitHub-Api-Version", "2022-11-28")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, data=data, timeout=60) as resp:
+            return json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")[:300]
+        raise RuntimeError(f"{method} {url} -> {exc.code}: {detail}") from exc
 
 
-def walk_catalog_refs(node, path="$"):
-    """Yield every catalog_ref mapping found anywhere in a YAML document."""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if key == "catalog_ref":
-                yield path, value
-            yield from walk_catalog_refs(value, f"{path}.{key}")
-    elif isinstance(node, list):
-        for index, value in enumerate(node):
-            yield from walk_catalog_refs(value, f"{path}[{index}]")
+def list_org_repos(token: str | None) -> list[dict]:
+    """The repositories the organisation actually holds."""
+    repos, page = [], 1
+    while True:
+        batch = gh(
+            "GET",
+            f"/orgs/{urllib.parse.quote(ORG)}/repos?per_page=100&page={page}",
+            token,
+        )
+        if not batch:
+            return repos
+        repos.extend(batch)
+        page += 1
 
 
-def check_registry_record(name: str, registry: dict) -> tuple[bool, str]:
-    for record in registry.get("repositories") or []:
-        if record.get("name") == name:
-            return True, ""
-    return False, "no registry record"
+def cross_check(live: list[dict], registry: dict, releases: dict) -> list[str]:
+    """Compare the live organisation against the registry and the release plan.
 
-
-def check_scope_stated(repo_dir: Path) -> tuple[bool, str]:
-    readme = repo_dir / "README.md"
-    if not readme.is_file():
-        return False, "no README.md"
-    text = readme.read_text(encoding="utf-8", errors="replace")
-    if len(text.strip()) < 200:
-        return False, "README is a placeholder, not a scope statement"
-    if "scope" not in text.lower():
-        return False, "README does not state its scope"
-    return True, ""
-
-
-def check_shared_ci(repo_dir: Path) -> tuple[bool, str]:
-    workflows = repo_dir / ".github" / "workflows"
-    if not workflows.is_dir():
-        return False, "no .github/workflows"
-    for wf in sorted(workflows.glob("*.y*ml")):
-        if REUSABLE_WORKFLOW in wf.read_text(encoding="utf-8", errors="replace"):
-            return True, ""
-    return False, "no workflow calls the shared reusable validation workflow"
-
-
-def check_cr_governed(repo_dir: Path) -> tuple[bool, str]:
-    crs = repo_dir / "change-requests"
-    if not crs.is_dir():
-        return False, "no change-requests directory"
-    files = sorted(crs.glob("CR-*.md"))
-    if not files:
-        return False, "no change request"
-    for cr in files:
-        text = cr.read_text(encoding="utf-8", errors="replace")
-        match = re.search(r"\*\*Status:\*\*\s*(.+)", text)
-        status = (match.group(1).strip().lower() if match else "")
-        if not status.startswith("closed"):
-            return False, f"{cr.name} is not closed"
-    return True, ""
-
-
-def check_conformance_position(name: str, registry: dict) -> tuple[bool, str]:
-    for record in registry.get("repositories") or []:
-        if record.get("name") == name:
-            position = record.get("conformance_position")
-            if position in CONFORMANCE_POSITIONS:
-                return True, ""
-            return False, f"conformance_position is {position!r}"
-    return False, "no registry record"
-
-
-def check_valid_records(repo_dir: Path, upstream: set[str]) -> tuple[bool, str]:
-    """Records must be schema-shaped and carry EGV-013 catalog_ref blocks.
-
-    A repository that holds no records satisfies this criterion vacuously; the
-    criterion constrains repositories that do hold records.
+    The comparison runs in both directions. A live repository the registry
+    does not know about is a finding, because the organisation holds
+    something its own governance does not classify. A registry entry with no
+    live repository is a finding, because the organisation claims something
+    it does not hold.
     """
-    entity_dirs = [repo_dir / "entities", repo_dir / "catalog" / "entities"]
-    records = []
-    for directory in entity_dirs:
-        if directory.is_dir():
-            records.extend(p for p in directory.rglob("*.yaml"))
-    if not records:
-        return True, ""
+    findings: list[str] = []
+    live_by = {r["name"]: r for r in live}
+    registry_by = {r["name"]: r for r in registry.get("repositories") or []}
+    releases_by = {r["name"]: r for r in releases.get("repositories") or []}
 
-    for path in records:
-        try:
-            doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except yaml.YAMLError as exc:
-            return False, f"{path.relative_to(repo_dir)}: parse failure: {exc}"
-        if not isinstance(doc, dict):
+    # Degraded-visibility detection. A token that cannot see private
+    # repositories would otherwise report them as deleted, which is a
+    # finding about the token and not about the organisation.
+    invisible = sorted(
+        name for name, record in registry_by.items()
+        if record.get("visibility") == "private" and name not in live_by
+    )
+    if invisible:
+        findings.append(
+            f"{len(invisible)} private registry record(s) are not visible to the "
+            "listing token; their existence is not checked"
+        )
+
+    for name in sorted(set(live_by) - set(registry_by)):
+        findings.append(f"'{name}' exists in the organisation but is missing from registry/repositories.yaml")
+    for name in sorted(set(registry_by) - set(live_by)):
+        if name in invisible:
             continue
-        for field in ("id", "name", "type", "version"):
-            if field not in doc:
-                return False, f"{path.relative_to(repo_dir)}: missing {field!r}"
-        for _, block in walk_catalog_refs(doc):
-            if not isinstance(block, dict):
-                return False, f"{path.relative_to(repo_dir)}: catalog_ref is not a mapping"
-            missing = CATALOG_REF_KEYS - set(block)
-            extra = set(block) - CATALOG_REF_KEYS
-            if missing or extra:
-                return False, (
-                    f"{path.relative_to(repo_dir)}: catalog_ref keys wrong "
-                    f"(missing={sorted(missing)}, extra={sorted(extra)})"
-                )
-            if block["catalog"] not in upstream:
-                return False, (
-                    f"{path.relative_to(repo_dir)}: catalog {block['catalog']!r} "
-                    "is not a pinned upstream catalogue identity"
-                )
-            if block["role"] not in EGV013_ROLES:
-                return False, (
-                    f"{path.relative_to(repo_dir)}: role {block['role']!r} is not "
-                    "in the EGV-013 controlled vocabulary"
-                )
-    return True, ""
+        findings.append(f"'{name}' is in registry/repositories.yaml but does not exist in the organisation")
+    for name in sorted(set(live_by) - set(releases_by)):
+        findings.append(f"'{name}' exists in the organisation but is missing from registry/releases.yaml")
+    for name in sorted(set(releases_by) - set(live_by)):
+        findings.append(f"'{name}' is in registry/releases.yaml but does not exist in the organisation")
+    for name in sorted(set(registry_by) - set(releases_by)):
+        findings.append(f"'{name}' is classified in the registry but has no release plan entry")
+    for name in sorted(set(releases_by) - set(registry_by)):
+        findings.append(f"'{name}' has a release plan entry but no registry classification")
 
-
-def check_resolving_references(repo_dir: Path) -> tuple[bool, str]:
-    """Every catalog_ref must name a catalogue the organisation knows about."""
-    for directory in (repo_dir / "entities", repo_dir / "catalog" / "entities"):
-        if not directory.is_dir():
-            continue
-        for path in directory.rglob("*.yaml"):
-            try:
-                doc = yaml.safe_load(path.read_text(encoding="utf-8"))
-            except yaml.YAMLError:
-                continue
-            if not isinstance(doc, dict):
-                continue
-            for _, block in walk_catalog_refs(doc):
-                if isinstance(block, dict) and not block.get("entity_id"):
-                    return False, f"{path.relative_to(repo_dir)}: catalog_ref has no entity_id"
-    return True, ""
+    for name in sorted(set(live_by) & set(registry_by)):
+        record, repo = registry_by[name], live_by[name]
+        visibility = "private" if repo.get("private") else "public"
+        if record.get("visibility") != visibility:
+            findings.append(
+                f"'{name}' visibility drift: registry={record.get('visibility')} "
+                f"organisation={visibility}"
+            )
+        if (record.get("status") == "archived") != bool(repo.get("archived")):
+            findings.append(
+                f"'{name}' archived drift: registry status={record.get('status')} "
+                f"organisation archived={repo.get('archived')}"
+            )
+    return findings
 
 
 def main() -> int:
@@ -230,19 +188,23 @@ def main() -> int:
         default=None,
         help=(
             "directory holding the registry files. Defaults to this repository's "
-            "registry/ directory. Overridable so the gate itself can be tested "
-            "against a fixture."
+            "registry/ directory."
         ),
     )
     parser.add_argument(
         "--repos-root",
         default=None,
         help=(
-            "directory holding one subdirectory per repository. When omitted, "
-            "the checker evaluates registry and declaration criteria only, and "
-            "the filesystem criteria are reported as unverifiable."
+            "directory holding one subdirectory per repository. Repository "
+            "content is read from these clones instead of through the API."
         ),
     )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="make no API calls; evaluate the release plan's repositories only",
+    )
+    parser.add_argument("--org", default=ORG, help="the GitHub organisation to evaluate")
     args = parser.parse_args()
 
     registry_root = (
@@ -258,83 +220,136 @@ def main() -> int:
         sys.stderr.write("registry/releases.yaml declares no repositories\n")
         return 2
 
+    token = os.environ.get("ORG_REPOS_TOKEN") or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     repos_root = Path(args.repos_root).resolve() if args.repos_root else None
+
+    drift: list[str] = []
+    live: list[dict] = []
+    population_source = "release plan (offline)"
+
+    if args.offline:
+        population_source = "registry/releases.yaml (offline, no live verification)"
+    else:
+        if not token:
+            sys.stderr.write(
+                "ERROR: a token is required to read the live organisation. Set ORG_REPOS_TOKEN, "
+                "GH_TOKEN or GITHUB_TOKEN, or pass --offline.\n"
+            )
+            return 2
+        try:
+            live = list_org_repos(token)
+        except RuntimeError as exc:
+            sys.stderr.write(f"ERROR: could not read the live organisation: {exc}\n")
+            return 2
+        population_source = f"live organisation {args.org} ({len(live)} repositories)"
+        drift = cross_check(live, registry, releases)
+        names = {r["name"] for r in live}
+        declared = [entry for entry in declared if entry["name"] in names]
+
     rows = []
     for entry in declared:
         name = entry["name"]
         repo_dir = repos_root / name if repos_root else None
-
-        # Keyed by criterion, never positionally zipped: a positional pairing
-        # silently mislabels every result after the first reordering.
-        checks = {
-            "registry record": check_registry_record(name, registry),
-            "conformance position": check_conformance_position(name, registry),
-        }
         if repo_dir and repo_dir.is_dir():
-            checks["scope stated"] = check_scope_stated(repo_dir)
-            checks["shared CI"] = check_shared_ci(repo_dir)
-            checks["CR governed"] = check_cr_governed(repo_dir)
-            checks["valid records"] = check_valid_records(repo_dir, upstream)
-            checks["resolving references"] = check_resolving_references(repo_dir)
+            view = LocalRepoView(repo_dir)
         else:
-            unverifiable = "repository not present locally; criterion unverifiable"
-            for criterion in ("scope stated", "shared CI", "CR governed",
-                              "valid records", "resolving references"):
-                checks[criterion] = (False, unverifiable)
+            live_repo = next((r for r in live if r["name"] == name), None)
+            if live_repo is None:
+                continue
+            view = ApiView(args.org, name, live_repo.get("default_branch") or "main", token)
 
-        results = []
-        for criterion in CRITERIA:
-            ok, detail = checks[criterion]
-            results.append({"criterion": criterion, "ok": ok, "detail": detail})
+        results = evaluate_repository(name, view, registry, upstream)
+        licence_ok, licence_detail = check_licence_posture(view)
+        repo_census = census(view)
+        published = repo_census["records"] + len(content_files(view))
         failed = [r for r in results if not r["ok"]]
+
         rows.append({
             "repository": name,
             "ok": not failed,
             "failed_criteria": [r["criterion"] for r in failed],
             "results": results,
+            "licence_posture": {"ok": licence_ok, "detail": licence_detail},
+            "census": {
+                **repo_census,
+                "published_files": published,
+                "holds_published_content": published > 0,
+            },
         })
 
     passed = sum(1 for r in rows if r["ok"])
+    licence_passed = sum(1 for r in rows if r["licence_posture"]["ok"])
     met = passed == len(rows)
+    posture_met = licence_passed == len(rows)
+    with_content = sum(1 for r in rows if r["census"]["holds_published_content"])
 
     if args.json:
         print(json.dumps({
             "gate_met": met,
+            "licence_posture_met": posture_met,
+            "population_source": population_source,
             "repositories_total": len(rows),
             "repositories_passing": passed,
+            "repositories_with_published_content": with_content,
             "criteria": list(CRITERIA),
+            "drift": drift,
             "repositories": rows,
         }, indent=2))
     else:
-        header = f"{'REPOSITORY':<44} {'R':<3} {'S':<3} {'CI':<3} {'CR':<3} {'POS':<4} {'VAL':<4} {'REF':<4} RESULT"
+        header = (f"{'REPOSITORY':<44} {'R':<3} {'S':<3} {'CI':<3} {'CR':<3} "
+                  f"{'POS':<4} {'VAL':<4} {'REF':<4} {'LIC':<4} RESULT")
         print(header)
         print("-" * len(header))
         for row in rows:
             marks = {r["criterion"]: r["ok"] for r in row["results"]}
+
             def m(key):
                 return "ok" if marks.get(key) else "MISS"
+
             print(
                 f"{row['repository']:<44} {m('registry record'):<3} "
                 f"{m('scope stated'):<3} {m('shared CI'):<3} {m('CR governed'):<3} "
                 f"{m('conformance position'):<4} {m('valid records'):<4} "
                 f"{m('resolving references'):<4} "
+                f"{'ok' if row['licence_posture']['ok'] else 'MISS':<4} "
                 f"{'ok' if row['ok'] else 'FAIL'}"
             )
         print()
+        print(f"population: {population_source}")
         print(f"{passed} of {len(rows)} repositories satisfy all {len(CRITERIA)} criteria.")
+        print(f"licence posture: {licence_passed} of {len(rows)} repositories conform.")
         print(f"completeness gate: {'MET' if met else 'NOT MET'}")
-        if not met:
+        print(
+            f"content census: {with_content} of {len(rows)} repositories hold "
+            "published content."
+        )
+        if with_content < len(rows):
+            print(
+                "  A green completeness verdict does not mean published content "
+                "exists in every repository."
+            )
+        if drift:
+            print()
+            print("Registry drift against the live organisation:")
+            for finding in drift:
+                print(f"  - {finding}")
+        if not met or not posture_met:
             print()
             print("Failing criteria by repository:")
             for row in rows:
-                if row["ok"]:
+                if row["ok"] and row["licence_posture"]["ok"]:
                     continue
-                print(f"  {row['repository']}: {', '.join(row['failed_criteria'])}")
+                parts = list(row["failed_criteria"])
+                if not row["licence_posture"]["ok"]:
+                    parts.append("licence posture")
+                print(f"  {row['repository']}: {', '.join(parts)}")
                 for r in row["results"]:
                     if not r["ok"] and r["detail"]:
                         print(f"      {r['criterion']}: {r['detail']}")
+                if not row["licence_posture"]["ok"] and row["licence_posture"]["detail"]:
+                    print(f"      licence posture: {row['licence_posture']['detail']}")
 
-    return 0 if met else 1
+    return 0 if (met and posture_met and not drift) else 1
 
 
 if __name__ == "__main__":
