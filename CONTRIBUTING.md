@@ -15,7 +15,7 @@ This organisation develops the Digital Employee concept as an authoritative body
 
 ## Validation
 
-Every repository runs validation CI from its first commit. The canonical repository runs the `validate` and `conformance` jobs on every pull request and on pushes to `main`.
+Every repository runs validation CI from its first commit, by calling the organisation's shared reusable validation workflow. That workflow runs the repository's own validators, if it has any, and then checks the repository against the organisation's conformance rules from the organisation's own copy of the checker. The canonical repository runs the `validate`, `organisation` and `conformance` jobs on every pull request and on pushes to `main`.
 
 ## Labels
 
@@ -23,4 +23,4 @@ The label scheme is defined in [`registry/labels.md`](registry/labels.md) and ap
 
 ## Licensing
 
-Content is published under CC BY 4.0 unless a repository states otherwise. Code carries an explicit licence in its own repository.
+Content is published under Apache-2.0, with a NOTICE file in the organisation's house form. Software is published under MIT: a subtree that carries source code carries its own licence in that subtree.

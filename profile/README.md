@@ -27,4 +27,4 @@ This organisation extends OpenDEA rather than duplicating it. Roles, skills, act
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Content is published under CC BY 4.0.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Content is published under Apache-2.0, with a NOTICE file in the organisation's house form.

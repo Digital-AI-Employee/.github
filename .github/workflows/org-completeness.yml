@@ -1,0 +1,78 @@
+name: org-completeness
+
+# The organisation's two organisation-wide checks.
+#
+# DRIFT is blocking and runs on every change to the registry or the gate.
+# It asks one question: does the registry agree with the organisation? The
+# registry is this repository's own file, so its agreement with the
+# organisation is this repository's responsibility, and a change here can be
+# held to it.
+#
+# COMPLETENESS is the release gate and runs on a schedule and on demand. It
+# asks whether every repository the organisation holds satisfies all seven
+# criteria, the licence posture, and the content census. That is a property
+# of the organisation rather than of any one change, so it is not a
+# per-commit check: it would be meaningless to fail an unrelated change
+# because a sibling repository has not yet been brought into conformance.
+#
+# The population is read from the GitHub API, not from a declared list, so a
+# repository that exists but is undeclared is a finding and a repository that
+# is declared but deleted is a finding. The registry and the release plan are
+# cross-checked against the live organisation in both directions.
+#
+# This is the same pattern as the upstream organisation's portfolio check.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"   # 06:00 UTC daily
+  workflow_dispatch:
+  push:
+    paths:
+      - "registry/**"
+      - "scripts/**"
+      - ".github/workflows/org-completeness.yml"
+  pull_request:
+    paths:
+      - "registry/**"
+      - "scripts/**"
+      - ".github/workflows/org-completeness.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: registry drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install pyyaml
+      - name: Check the registry against the live organisation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # ORG_REPOS_TOKEN: a PAT with org-wide read, so that private
+          # repositories are visible to the check. Falls back to GITHUB_TOKEN,
+          # which reads public repositories only.
+          ORG_REPOS_TOKEN: ${{ secrets.ORG_REPOS_TOKEN }}
+        run: python3 scripts/check_org_completeness.py --drift-only
+
+  completeness:
+    name: completeness gate
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install pyyaml
+      - name: Evaluate the live organisation against the completeness criteria
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_REPOS_TOKEN: ${{ secrets.ORG_REPOS_TOKEN }}
+        run: python3 scripts/check_org_completeness.py
