@@ -40,8 +40,8 @@ repository's real content.
 | `scripts/check_org_conformance.py` | The rules applied to one repository; what every repository's CI runs |
 | `scripts/check_org_completeness.py` | The rules applied to the whole organisation; the release gate |
 | `reusable-validate.yml` | The shared workflow, extended to check the calling repository against the organisation's rules from the organisation's own copy of the checker |
-| `org-completeness.yml` | The gate, run against the live organisation on a schedule and on demand, following the upstream portfolio-check pattern |
-| `registry/releases.yaml` | The `.github` repository's own release-plan entry, so the population is the sixteen the organisation actually holds |
+| `org-completeness.yml` | The organisation's two organisation-wide checks, following the upstream portfolio-check pattern |
+| `registry/releases.yaml` | The `.github` repository's own release-plan entry, so the population is the sixteen repositories the organisation actually holds |
 
 ## 4. The decisions
 
@@ -62,6 +62,15 @@ repository's real content.
    cannot be read as "the organisation holds content in every repository".
 5. **The organisation checks itself with the same rules.** The `.github`
    repository is in the population and is evaluated like any other.
+6. **Drift is a per-change check; completeness is the release gate.** The
+   registry is this repository's own file, so its agreement with the live
+   organisation is this repository's responsibility, and a change here is held
+   to it. The completeness of every repository is a property of the
+   organisation rather than of any one change. Failing an unrelated change
+   because a sibling repository has not yet been brought into conformance would
+   be a false signal, so the completeness gate runs on a schedule and on
+   demand, and the drift check runs on every change. The upstream portfolio
+   check separates its own concerns the same way, and this follows it.
 
 ## 5. Impact
 

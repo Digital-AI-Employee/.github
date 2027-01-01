@@ -66,6 +66,24 @@ run by every repository's CI, through the shared reusable workflow
 is one implementation of the rules, so a repository cannot pass its own CI
 while failing the gate, or the reverse.
 
+### Two checks, two different questions
+
+`.github/workflows/org-completeness.yml` runs two organisation-wide checks,
+and they are not the same check.
+
+**Registry drift** is blocking, and runs on every change to the registry or
+the gate. It asks one question: does the registry agree with the organisation?
+The registry is this repository's own file, so its agreement with the
+organisation is this repository's responsibility, and a change here is held
+to it.
+
+**Completeness** is the release gate, and runs on a schedule and on demand.
+It asks whether every repository satisfies all seven criteria. That is a
+property of the organisation rather than of any one change, so failing an
+unrelated change because a sibling repository has not yet been brought into
+conformance would be a false signal. The upstream organisation's portfolio
+check separates its own concerns the same way.
+
 ## Governance
 
 - **Validation.** `.github/workflows/validate.yml` calls the shared reusable

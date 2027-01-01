@@ -204,6 +204,19 @@ def main() -> int:
         action="store_true",
         help="make no API calls; evaluate the release plan's repositories only",
     )
+    parser.add_argument(
+        "--drift-only",
+        action="store_true",
+        help=(
+            "check only that the registry and the release plan match the live "
+            "organisation, and exit on drift alone. This is the check a change "
+            "to this repository can be held to: the registry is this "
+            "repository's own file, so its agreement with the organisation is "
+            "this repository's responsibility. The completeness of every "
+            "repository is a property of the organisation rather than of any "
+            "one change, and is the release gate."
+        ),
+    )
     parser.add_argument("--org", default=ORG, help="the GitHub organisation to evaluate")
     args = parser.parse_args()
 
@@ -245,6 +258,30 @@ def main() -> int:
         drift = cross_check(live, registry, releases)
         names = {r["name"] for r in live}
         declared = [entry for entry in declared if entry["name"] in names]
+
+    if args.drift_only:
+        # The drift check alone. It answers one question: does the registry
+        # agree with the organisation? That is the question a change to this
+        # repository can be held to.
+        if args.json:
+            print(json.dumps({
+                "population_source": population_source,
+                "repositories_total": len(live) if live else len(declared),
+                "drift": drift,
+                "drift_free": not drift,
+            }, indent=2))
+        else:
+            print(f"population: {population_source}")
+            if drift:
+                print()
+                print("Registry drift against the live organisation:")
+                for finding in drift:
+                    print(f"  - {finding}")
+                print()
+                print(f"FAILED: {len(drift)} drift finding(s)")
+                return 1
+            print("OK: the registry and the release plan match the live organisation")
+        return 0 if not drift else 1
 
     rows = []
     for entry in declared:
