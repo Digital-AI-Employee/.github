@@ -57,7 +57,7 @@ Minimum record (required): `name`, `family`, `status`, `role`, `canonical`, `vis
 
 Extensible fields: `entity`, `layer`, `class_alias`, `domain`, `depends_on`, `related`, `documentation`, `website`, `featured`, `deprecated_by`, `supersedes`.
 
-The machine-readable records live in [repositories.yaml](repositories.yaml). GitHub remains the authority for the existence of a repository; the registry is the authority for its classification.
+The machine-readable records live in [repositories.yaml](repositories.yaml). GitHub remains the authority for the existence of a repository; the registry is the authority for its classification. The portfolio contains 15 discipline-content repositories and one organisation control-plane repository (`.github`). The control-plane repository is classified here but is not a discipline-content release candidate; its readiness is assessed separately in `releases.yaml`.
 
 ## 6. Split rule
 
@@ -70,6 +70,13 @@ A new repository is created only when an asset needs an independent release cade
 - Validation CI from the first commit.
 - A registry record added in the same change that creates the repository.
 
-## 8. Non-goals
+## 8. Authority boundaries
+
+- `digital-employee` is the sole normative home for the Digital Employee definition, specification, core model and CR-DE/ADR-DE change control.
+- `digital-employee-governance` owns institution-level governance frameworks, policies, accountability and oversight. It does not take ownership of CR-DE or ADR-DE.
+- `digital-employee-standards` owns standards-development policy and process, publication classes, public review, approval procedures, release coordination and maintenance. It does not become a competing home for the Digital Employee specification or core model.
+- `.github` is the organisation control plane for shared policies, workflows, repository classification and release coordination. It is not a normative authority for discipline concepts.
+
+## 9. Non-goals
 
 This taxonomy does not rename, move, archive or change ownership of repositories, does not alter repository content, and does not establish semantic authority for repository artifacts.
