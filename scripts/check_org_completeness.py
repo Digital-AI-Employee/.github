@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Organisation-wide completeness gate for the Digital-AI-Employee organisation.
 
-This is the enforcement arm of the organisation's release policy. It evaluates
-every repository in the organisation against the seven completeness criteria
-and exits non-zero if any repository fails any criterion.
+This is the enforcement arm of the discipline-content release policy. It evaluates
+the 15 repositories declared in releases.yaml against the seven completeness
+criteria and exits non-zero if any repository fails any criterion. The .github
+organisation control-plane repository is intentionally outside this cohort and
+has a separate readiness declaration in releases.yaml; this script does not
+certify that separate control-plane gate.
 
 The gate is deliberately written to FAIL against the organisation's real
 current state. A gate that passes on the day it is written is not a gate.
