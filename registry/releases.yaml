@@ -16,12 +16,24 @@
 #   1.0.0          first organisation-wide release, cut only when the gate passes
 #
 # No tag has ever been cut on any repository in this organisation.
+#
+# Portfolio accounting: the 15 entries below are discipline-content repositories.
+# The .github repository is the organisation control plane and is deliberately
+# excluded from the discipline-content release cohort. Its readiness is tracked
+# separately under control_plane. Organisation-wide release readiness requires
+# both the content cohort gate and the control-plane gate to be satisfied.
+# The current script evaluates the 15 content repositories only; it does not
+# yet certify control-plane readiness.
 
 baseline:
   organisation: Digital-AI-Employee
   organisation_version: 0.1.0-alpha.0
   first_release: 1.0.0
   gate: scripts/check_org_completeness.py
+  release_scope:
+    discipline_content_repositories: 15
+    organisation_control_plane_repository: .github
+    total_portfolio_repositories: 16
   gate_criteria:
   - registry record present
   - README states scope and inbound/outbound references
@@ -31,11 +43,23 @@ baseline:
   - records validate against the upstream entity schema and carry EGV-013 catalog_ref blocks
   - cross-references resolve against pinned upstream revisions
 
+control_plane:
+  name: .github
+  repository: Digital-AI-Employee/.github
+  purpose: organisation profile, shared policy and workflows, repository registry, release coordination
+  state: active
+  readiness_gate: pending-separate-control-plane-assessment
+  required_evidence:
+    - repository registry and release-scope accounting are internally consistent
+    - shared workflows are versioned, documented and consumed by content repositories
+    - organisation policies and community-health files are present and coherent
+    - registry and release metadata validation passes
+
 repositories:
 - name: digital-employee
   repository: Digital-AI-Employee/digital-employee
   version: 0.1.0-alpha.0
-  state: planned
+  state: active
 - name: digital-employee-reference-architecture
   repository: Digital-AI-Employee/digital-employee-reference-architecture
   version: 0.1.0-alpha.0

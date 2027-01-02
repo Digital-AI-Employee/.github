@@ -26,7 +26,7 @@ repositories:
     canonical: canonical
     visibility: public
     conformance_position: reference
-    description: "The Digital Employee: authoritative definition, specification, model, catalog, forms and conformance harness for AI agents as demotic extensions of the classic human employee. Aligned with OpenDEA."
+    description: "The sole normative home for the Digital Employee definition, specification, core model and CR-DE/ADR-DE change control. It also contains the current foundational catalogue and conformance assets; specialised repositories may develop governed projections without creating competing definitions. Aligned with OpenDEA."
     documentation: https://github.com/Digital-AI-Employee/digital-employee#readme
     depends_on:
       - technehub-labs/dea-metamodel
@@ -200,7 +200,7 @@ repositories:
     canonical: canonical
     visibility: public
     conformance_position: specialisation
-    description: "Institutional governance frameworks, policies, accountability and oversight mechanisms for the discipline. Holds the organisation's change-request and decision-record process."
+    description: "Institutional governance frameworks, policies, accountability and oversight mechanisms for the discipline. CR-DE and ADR-DE remain governed and maintained in the canonical digital-employee repository; this repository defines institution-level governance rather than replacing that change-control process."
     depends_on:
       - Digital-AI-Employee/digital-employee
       - Digital-AI-Employee/digital-employee-reference-architecture
@@ -212,7 +212,7 @@ repositories:
     canonical: canonical
     visibility: public
     conformance_position: specialisation
-    description: "Standards development, publication lifecycle, normative artefacts and standards coordination. The surface on which the organisation's normative content is published."
+    description: "Standards development policy and process, publication classes, public review, normative approval procedures, release coordination and maintenance. The canonical Digital Employee definition, specification and core model remain in digital-employee; this repository governs how standards are developed and maintained, not a parallel normative source."
     depends_on:
       - Digital-AI-Employee/digital-employee
       - Digital-AI-Employee/digital-employee-governance
