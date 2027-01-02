@@ -26,7 +26,7 @@ repositories:
     canonical: canonical
     visibility: public
     conformance_position: reference
-    description: "The Digital Employee: authoritative definition, specification, model, catalog, forms and conformance harness for AI agents as demotic extensions of the classic human employee. Aligned with OpenDEA."
+    description: "The sole normative home for the Digital Employee definition, specification, core model and CR-DE/ADR-DE change control. It also contains the current foundational catalogue and conformance assets; specialised repositories may develop governed projections without creating competing definitions. Aligned with OpenDEA."
     documentation: https://github.com/Digital-AI-Employee/digital-employee#readme
     depends_on:
       - technehub-labs/dea-metamodel
